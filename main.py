@@ -53,6 +53,38 @@ def main() -> None:
     if any(ord(ch) < 32 for ch in written):
         print("error: entry contains a control character", file=sys.stderr)
         raise SystemExit(1)
+    # Rating arithmetic: a two-star review means 2 filled, 3 hollow.
+    filled = written.count("\u2605")
+    hollow = written.count("\u2606")
+    if (filled, hollow, filled + hollow) != (2, 3, 5):
+        print(f"error: star rating is {filled} filled / {hollow} hollow", file=sys.stderr)
+        raise SystemExit(1)
+    if "*" in written or written[5] != " " or written[6].isspace():
+        print("error: rating must be unicode stars plus one space", file=sys.stderr)
+        raise SystemExit(1)
+    # The complaints are specific numbers; a vague rewrite fails here.
+    for detail in ("47 times", "99 potions", "spike pit", "tutorial", "boss fight"):
+        if detail not in written:
+            print(f"error: review lost detail {detail!r}", file=sys.stderr)
+            raise SystemExit(1)
+    if written.count("\u2014") != 1 or not written.endswith("."):
+        print("error: review needs its single em-dash turn and full stop", file=sys.stderr)
+        raise SystemExit(1)
+    if written != written.strip() or "  " in written or "\t" in written:
+        print("error: review has stray padding or doubled spacing", file=sys.stderr)
+        raise SystemExit(1)
+    for marker in ("todo", "lorem", "{name}", "[insert", "placeholder"):
+        if marker in written.lower():
+            print(f"error: review contains placeholder {marker!r}", file=sys.stderr)
+            raise SystemExit(1)
+    # Each star is three UTF-8 bytes, so bytes must exceed characters.
+    star_bytes = 5 * len("\u2605".encode("utf-8"))
+    if len(raw) - len(written) < star_bytes - 5:
+        print("error: star glyphs were mangled in encoding", file=sys.stderr)
+        raise SystemExit(1)
+    if raw.decode("utf-8", errors="strict") != written:
+        print("error: review does not round-trip as strict UTF-8", file=sys.stderr)
+        raise SystemExit(1)
     print(f"{path} ({len(written.encode('utf-8'))} bytes, {len(written)} characters)")
 
 
